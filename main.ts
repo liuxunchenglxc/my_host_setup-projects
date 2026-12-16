@@ -297,9 +297,48 @@ function markChildExit(project: ProjectConfig, child: Deno.ChildProcess): void {
   });
 }
 
+async function pipeToLog(
+  stream: ReadableStream<Uint8Array> | null,
+  file: Deno.FsFile,
+  project: ProjectConfig,
+  streamName: string,
+): Promise<void> {
+  if (!stream) {
+    file.close();
+    return;
+  }
+
+  const reader = stream.getReader();
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      let offset = 0;
+      while (offset < value.byteLength) {
+        const written = await file.write(value.subarray(offset));
+        if (written <= 0) throw new Error("Unable to write " + streamName + " log stream");
+        offset += written;
+      }
+    }
+  } catch (error) {
+    console.error("[" + project.id + "] " + streamName + " log pipe failed:", error);
+  } finally {
+    reader.releaseLock();
+    file.close();
+  }
+}
+
 async function startChild(project: ProjectConfig): Promise<Deno.ChildProcess> {
   const runtime = runtimes.get(project.id)!;
-  const log = await Deno.open(logPath(project), { create: true, append: true, write: true });
+  const stdoutLog = await Deno.open(logPath(project), { create: true, append: true, write: true });
+  let stderrLog: Deno.FsFile;
+  try {
+    stderrLog = await Deno.open(logPath(project), { create: true, append: true, write: true });
+  } catch (error) {
+    stdoutLog.close();
+    throw error;
+  }
+
   try {
     const child = new Deno.Command(commandPath(project.start.cmd), {
       args: project.start.args,
@@ -307,8 +346,8 @@ async function startChild(project: ProjectConfig): Promise<Deno.ChildProcess> {
       clearEnv: true,
       env: childEnvironment(project),
       stdin: "null",
-      stdout: log,
-      stderr: log,
+      stdout: "piped",
+      stderr: "piped",
     }).spawn();
 
     runtime.child = child;
@@ -316,10 +355,14 @@ async function startChild(project: ProjectConfig): Promise<Deno.ChildProcess> {
     runtime.state = "starting";
     runtime.last_started_at = new Date().toISOString();
     markChildExit(project, child);
+    void pipeToLog(child.stdout, stdoutLog, project, "stdout");
+    void pipeToLog(child.stderr, stderrLog, project, "stderr");
     await appendLog(project, "START pid=" + child.pid + ": " + project.start.cmd + " " + project.start.args.join(" "));
     return child;
-  } finally {
-    log.close();
+  } catch (error) {
+    stdoutLog.close();
+    stderrLog.close();
+    throw error;
   }
 }
 
