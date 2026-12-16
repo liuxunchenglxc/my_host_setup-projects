@@ -1,0 +1,15 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    uses: liuxunchenglxc/my_host_setup-projects/.github/workflows/deploy.yml@main
+    with:
+      project_id: replace-with-project-id
+    secrets:
+      deploy_url: \${{ secrets.DEPLOY_URL }}
+      deploy_token: \${{ secrets.DEPLOY_TOKEN }}
