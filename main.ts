@@ -338,6 +338,7 @@ async function retireVersion(project: ProjectConfig, version: ActiveVersion): Pr
     await log(project, "Old version " + version.commit + " still has " + version.inFlight + " in-flight request(s); defer cleanup");
     const retry = () => { if (version.inFlight === 0) void finalizeRetired(project, version); };
     version.waiters.push(retry);
+    if (version.inFlight === 0) void finalizeRetired(project, version);
     return;
   }
   await finalizeRetired(project, version);
@@ -348,8 +349,10 @@ async function finalizeRetired(project: ProjectConfig, version: ActiveVersion): 
   version.retired = true;
   try { await version.module.dispose?.(); }
   catch (error) { await log(project, "Old module dispose failed: " + String(error)); }
-  try { await Deno.remove(version.directory, { recursive: true }); }
-  catch (error) { await log(project, "Old version directory cleanup failed: " + String(error)); }
+  if (runtimes.get(project.id)?.active?.directory !== version.directory) {
+    try { await Deno.remove(version.directory, { recursive: true }); }
+    catch (error) { await log(project, "Old version directory cleanup failed: " + String(error)); }
+  }
 }
 
 async function deployDeno(project: ProjectConfig, targetCommit: string, env: Record<string, string>): Promise<boolean> {
@@ -361,8 +364,17 @@ async function deployDeno(project: ProjectConfig, targetCommit: string, env: Rec
   }
   runtime.state = "preparing";
   const directory = await extractVersion(project, targetCommit, env);
-  const loaded = await importVersion(project, directory, env);
-  await waitHealthy(project, loaded);
+  let loaded: LoadedModule | null = null;
+  try {
+    loaded = await importVersion(project, directory, env);
+    await waitHealthy(project, loaded);
+  } catch (error) {
+    try { await loaded?.dispose?.(); } catch { /* preserve original deployment error */ }
+    if (runtime.active?.directory !== directory) {
+      try { await Deno.remove(directory, { recursive: true }); } catch { /* cleanup is best effort */ }
+    }
+    throw error;
+  }
   const next: ActiveVersion = { commit: targetCommit, directory, module: loaded, inFlight: 0, waiters: [], retired: false };
   const previous = runtime.active;
   runtime.active = next;
