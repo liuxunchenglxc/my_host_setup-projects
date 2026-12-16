@@ -1,0 +1,11 @@
+{
+  "tasks": {
+    "start": "deno run --env-file=.env -A main.ts",
+    "check": "deno check main.ts"
+  },
+  "fmt": {
+    "lineWidth": 100,
+    "semiColons": true,
+    "singleQuote": false
+  }
+}
