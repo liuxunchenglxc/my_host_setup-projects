@@ -371,7 +371,7 @@ async function deployDeno(project: ProjectConfig, targetCommit: string, env: Rec
   runtime.last_error = null;
   runtime.last_started_at = runtime.last_started_at ?? new Date().toISOString();
   runtime.last_updated_at = new Date().toISOString();
-  await persistState();
+  try { await persistState(); } catch (error) { await log(project, "Unable to persist runtime state: " + String(error)); }
   if (previous) await retireVersion(project, previous);
   await log(project, "ACTIVE " + targetCommit);
   return true;
@@ -459,6 +459,7 @@ async function proxyPython(project: ProjectConfig, request: Request): Promise<Re
       method: request.method,
       headers,
       body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+      duplex: "half",
       redirect: "manual",
       signal: request.signal,
     });
@@ -484,6 +485,7 @@ async function initializeProject(project: ProjectConfig): Promise<void> {
     if (project.runtime === "deno") {
       await deployDeno(project, commit, env);
     } else {
+      await runCommand(project, { cmd: "git", args: ["reset", "--hard", commit] }, repoPath(project), "git reset", {});
       const child = await startPython(project, env);
       await waitPythonHealthy(project, child);
       runtime.commit = commit;
