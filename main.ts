@@ -279,20 +279,16 @@ function markChildExit(project: ProjectConfig, child: Deno.ChildProcess): void {
     if (runtime.child !== child) return;
     runtime.child = null;
     runtime.pid = null;
-    if (!runtime.busy) {
-      runtime.state = status.success ? "stopped" : "crashed";
-      if (!status.success) {
-        runtime.last_error = "Service process exited with code " + status.code;
-      }
+    runtime.state = status.success ? "stopped" : "crashed";
+    if (!status.success) {
+      runtime.last_error = "Service process exited with code " + status.code;
     }
   }).catch((error) => {
     if (runtime.child === child) {
       runtime.child = null;
       runtime.pid = null;
-      if (!runtime.busy) {
-        runtime.state = "crashed";
-        runtime.last_error = String(error);
-      }
+      runtime.state = "crashed";
+      runtime.last_error = String(error);
     }
   });
 }
