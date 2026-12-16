@@ -1,85 +1,120 @@
 # Deno Multi-Project Host
 
-一个 Deno 管理进程，负责管理多个独立服务的 Git 更新、构建、启动、停止、重载与状态查询。
+一个长期运行的 Deno Runtime，集中承载九个 Deno 服务，并为 Python FastAPI 服务提供反向代理。Deno 服务以动态模块运行，不再为每个项目启动常驻 Deno 子进程。
 
-## 设计
+## 运行架构
 
-- 管理 API 由一个 Deno Host 进程提供。
-- 每个应用仍由独立子进程运行，因此一个项目崩溃、更新失败或构建失败，不会终止 Host 或其他项目。Host 使用环境变量白名单启动子进程，不会把管理 API 的 `UPDATE_TOKEN` 传给应用。
-- Deno、Python/Uvicorn 均可作为项目运行时。
-- 不使用定时轮询；项目仓库的 GitHub Actions 在 push 后调用更新接口。
-- 每个项目的构建命令、启动命令、端口、环境文件均由 `projects.json` 单独配置。
-- 管理 API 不接受命令或仓库地址作为请求参数，只允许操作清单中的项目 ID。
+- 一个 Deno Host 进程，管理 API 默认监听 `127.0.0.1:8901`。
+- 九个 Deno 项目通过动态导入 `handleRequest` 运行；Host 为每个项目保留原有 HTTP 端口，因此现有 Caddy upstream 端口映射无需因合并运行时而改变。
+- Python/Uvicorn 仍是独立进程，监听仅本机可访问的 `127.0.0.1:18600`。Host 接收原来的 8600 端口请求并代理给 Python，因此 Caddy 仍只需指向 8600，不必直接配置 Python upstream。
+- 项目更新按项目独立切换，不重启整个 Host。
+- GitHub Actions push 后调用本仓库的 reusable workflow；不做定时轮询。
 
-## 项目清单
+## 目录布局
 
-当前包含：
-
-| ID | 仓库 | 端口 | 环境文件 | 构建 |
-|---|---|---:|---|---|
-| `pics-grid-tool` | my_host_pics-grid-tool | 8100 | pics-grid-tool.env | 无 |
-| `encrypted-chat` | my_host_encrypted-chat | 8000 | encrypted-chat.env | JS/CSS 压缩 |
-| `temp-code-read` | my_host_temp-code-read | 8500 | temp-code-read.env | 无 |
-| `dashboard` | my_host_dashboard | 8700 | 无 | 无 |
-| `map-frontend` | my_host_map-frontend | 8300 | map-frontend.env | OFM tiles、中文 style、前端构建 |
-| `map-cache` | my_host_map-cache | 8200 | map-cache.env | 无 |
-| `translate-offload` | my_host_translate-offload | 8800 | translate-offload.env | deno task build |
-| `afst-spell-api` | my_host_afst-spell-api | 8600 | afst-spell-api.env | Python/Uvicorn |
-| `affirmation-app` | my_host_affirmation-app | 8680 | 无 | 清理 dist、deno task build |
-| `store` | my_host_store | 8400 | store.env | 无 |
-
-地图前端和地图缓存 API 的实际入口文件均为 `server.ts`，不是旧启动脚本中的 `server.js`。
-
-## 部署目录
-
-默认沿用现有服务器目录：
+服务器目录固定分离 Git 工作区与运行版本：
 
 ```text
 /home/container/
 ├── github/
-│   ├── my_host_setup-projects/
-│   ├── my_host_pics-grid-tool/
+│   ├── my_host_setup-projects/       # 本管理仓库
+│   ├── my_host_pics-grid-tool/       # 各项目 Git 工作区
 │   ├── my_host_encrypted-chat/
+│   ├── my_host_temp-code-read/
 │   └── ...
-├── envs/
-│   ├── pics-grid-tool.env
-│   ├── encrypted-chat.env
+├── versions/                        # 不属于 github/，也不放在管理仓库内
+│   ├── pics-grid-tool/
+│   │   └── <完整 commit SHA>/
+│   ├── encrypted-chat/
 │   └── ...
-├── pics-grid-tool.log
-├── encrypted-chat.log
-└── ...
+├── data/                            # 跨版本持久化数据
+├── envs/                            # 项目私有环境文件
+└── <project-id>.log
 ```
 
-项目环境文件会在启动、更新或重载时从 `/home/container/envs/<name>.env` 复制到项目目录的 `.env`，权限设为 0600。请继续把真实密钥放在服务器的 envs 目录，不要提交到 Git。
+`/home/container/github/<repository>` 只负责 Git fetch/pull；运行代码从指定 commit 提取到 `/home/container/versions/<project-id>/<commit>`。构建只在新版本目录进行，绝不在当前运行目录中 pull 或覆盖文件。
+
+## 蓝绿式更新
+
+对一个 Deno 项目执行 `POST /api/update/<id>` 时：
+
+1. 在 `/home/container/github/<repository>` 执行 Git fetch，确定目标 commit。
+2. 用 `git archive <commit>` 将该 commit 提取到独立 staging 目录。
+3. 在 staging 目录执行该项目的 build steps，成功后将目录原子改名为 commit 目录。
+4. 从该版本目录动态 import 入口模块，要求导出 `handleRequest(request)`。
+5. 对新 Handler 执行健康检查。
+6. 健康检查通过后，原子替换该项目的 Handler 引用；其他项目不受影响。
+7. 旧 Handler 不再接收新请求，等待旧请求完成，调用可选的 `dispose()`，再删除旧版本目录。
+8. 提取、构建、导入或健康检查失败时，不替换当前 Handler，旧版本继续服务。
+
+Deno 没有可靠的单模块卸载 API。这里的卸载是停止分配新请求、等待在途请求、调用模块资源清理函数、释放引用并删除旧版本文件。长连接（例如 WebSocket）需要模块自身提供连接清理；HTTP 响应流会计入在途请求。
+
+### 模块生命周期约定
+
+项目入口需要导出：
+
+```ts
+export async function handleRequest(request: Request): Promise<Response> {
+  // 原有请求处理逻辑
+}
+
+export async function dispose(): Promise<void> {
+  // 清理该模块创建的 interval、后台任务和资源（如有）
+}
+
+if (import.meta.main) {
+  Deno.serve({ port: 8000 }, handleRequest);
+}
+```
+
+`dispose` 可选；存在模块级定时器或后台任务的项目应实现它。模块导入期间 Host 会临时应用该项目的环境变量，并串行化导入过程。模块应在导入时捕获所需环境配置，不应在每个请求中依赖被临时设置的全局环境变量。
+
+## 项目清单
+
+| ID | Runtime | 端口 | 构建 |
+|---|---|---:|---|
+| `pics-grid-tool` | Deno | 8100 | 无 |
+| `encrypted-chat` | Deno | 8000 | JS/CSS bundle |
+| `temp-code-read` | Deno | 8500 | 无 |
+| `dashboard` | Deno | 8700 | 无 |
+| `map-frontend` | Deno | 8300 | OFM tiles、中文 style、前端构建 |
+| `map-cache` | Deno | 8200 | 无 |
+| `translate-offload` | Deno | 8800 | deno task build |
+| `afst-spell-api` | Python/Uvicorn | 8600 | 独立进程，Host 代理 |
+| `affirmation-app` | Deno | 8680 | deno task build |
+| `store` | Deno | 8400 | 无 |
+
+## 环境与持久化数据
+
+- 项目环境文件从 `/home/container/envs/<name>.env` 读取，不提交密钥。
+- `projects.json` 中的 `env` 覆盖同名环境文件变量。
+- 项目构建命令和 Python 子进程使用项目自己的环境变量；管理令牌不会传给子进程。
+- 需要跨版本保留的数据必须放在 `/home/container/data/<项目>`，不能写入会被清理的版本目录。
+- 当前配置将图片网格、加密聊天图片和 Store 数据放在独立持久化目录。temp-code-read 的 CODE_ROOT 沿用 Git 工作区中的 code 目录。
 
 ## 安装与启动
 
-1. 确保系统已安装 Deno 2.x、Git、Python，以及地图前端构建所需的 Python 依赖。
-2. 将本仓库放到 `/home/container/github/my_host_setup-projects`。
-3. 将 `.env.example` 复制为 `.env`，设置强随机 `UPDATE_TOKEN`。
-4. 确保上表所列环境文件已经存在于 `/home/container/envs/`。
-5. 停止旧脚本启动的服务进程，避免新旧进程争用相同端口。首次切换时不要同时保留旧服务和新 Host。
-6. 生成至少 32 字节的随机 `UPDATE_TOKEN` 并写入 `.env`，然后启动管理器：
+1. 安装 Deno 2.x、Git、Python、tar，以及地图前端构建所需的 Python 依赖。
+2. 将仓库放在 `/home/container/github/my_host_setup-projects`。
+3. 将 `.env.example` 复制为 `.env`，设置至少 32 字节的随机 `UPDATE_TOKEN`。
+4. 确保 `/home/container/envs/` 中配置了各项目所需的环境文件。
+5. 确保 Python 项目依赖已经安装到 Host 可访问的 Python 环境。
+6. 首次切换时停止旧的项目服务进程，避免原端口被占用。
+7. 启动：
 
 ```bash
 cd /home/container/github/my_host_setup-projects
 cp .env.example .env
-# 编辑 .env，设置 UPDATE_TOKEN
+# 编辑 .env
+deno task check
 deno task start
 ```
 
-建议由 systemd、容器入口或现有进程管理器保持 Host 常驻。Host 启动后会依次初始化项目；单个项目初始化失败只会进入该项目的 failed 状态，管理 API 和其他项目仍会继续启动。
-
-后台运行示例：
-
-```bash
-cd /home/container/github/my_host_setup-projects
-nohup deno task start > /home/container/deno-project-host.log 2>&1 < /dev/null &
-```
+Host 会依次初始化项目。单个项目失败会记录为该项目的 `failed` 状态，不会阻止管理 API 和其他项目继续运行。
 
 ## 管理 API
 
-所有管理接口均需认证，支持：
+所有管理接口均需认证：
 
 ```http
 Authorization: Bearer <UPDATE_TOKEN>
@@ -87,13 +122,13 @@ Authorization: Bearer <UPDATE_TOKEN>
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
-| GET | `/health` | Host 存活检查，不返回项目详情 |
+| GET | `/health` | Host 存活检查 |
 | GET | `/api/status` | 查询全部项目状态 |
 | GET | `/api/status/<id>` | 查询单个项目状态 |
-| POST | `/api/update/<id>` | fetch 对应仓库分支、构建并重载 |
-| POST | `/api/reload/<id>` | 不执行 Git 更新，仅重载项目 |
+| POST | `/api/update/<id>` | fetch、构建并切换到最新 commit |
+| POST | `/api/reload/<id>` | 不 fetch，重新加载当前 commit |
 
-示例：
+更新接口等待提取、构建、加载和健康检查完成。项目忙碌时返回 HTTP 409，部署失败时返回 HTTP 500。状态包含当前 commit、运行状态和 Deno Handler 的在途请求数。
 
 ```bash
 curl --fail-with-body -X POST \
@@ -105,18 +140,14 @@ curl --fail-with-body \
   http://127.0.0.1:8901/api/status
 ```
 
-更新接口会等待构建、重载及健康检查完成；项目忙碌时返回 HTTP 409，部署或健康检查失败时返回 HTTP 500。
+## GitHub Actions 自动更新
 
-## 通过 GitHub Actions 自动更新
+在各项目仓库的 Settings → Secrets and variables → Actions → Repository secrets 中设置：
 
-推荐让每个项目调用本仓库提供的 reusable workflow。其他仓库只需添加很薄的调用工作流，不需要重复维护 curl 逻辑。
+- `DEPLOY_URL`：管理 API 的 HTTPS 地址。
+- `DEPLOY_TOKEN`：与服务器 `UPDATE_TOKEN` 相同。
 
-在每个项目仓库的 **Settings → Secrets and variables → Actions → Repository secrets** 中添加：
-
-- `DEPLOY_URL`：管理 API 的 HTTPS 地址，例如 `https://example.com/deploy`。
-- `DEPLOY_TOKEN`：与服务器 `.env` 中 `UPDATE_TOKEN` 完全相同的值。
-
-在对应仓库添加 `.github/workflows/deploy.yml`：
+项目仓库添加调用工作流：
 
 ```yaml
 name: Deploy
@@ -136,11 +167,11 @@ jobs:
       deploy_token: ${{ secrets.DEPLOY_TOKEN }}
 ```
 
-将 `project_id` 替换为上表对应 ID。调用工作流模板位于本仓库 `.github/workflows/deploy.yml`。它会等待服务器部署结果，服务器返回失败时 Actions 也会失败。
+## Caddy
 
-### Caddy 反向代理示例
+各服务原有端口保持不变，原有 Caddy upstream 可以继续使用。Python 服务也由 Host 接收 8600 端口并代理至 18600，因此不需要单独将 Caddy 指向 Uvicorn。
 
-管理 API 默认只监听 `127.0.0.1:8901`。建议通过 HTTPS 反向代理暴露，不要直接把管理端口开放到公网：
+管理 API 示例：
 
 ```caddy
 example.com {
@@ -150,26 +181,12 @@ example.com {
 }
 ```
 
-由于 `handle_path` 会移除 `/deploy` 前缀，服务器 `.env` 中保持 `API_PREFIX=`。GitHub Actions 中的 `DEPLOY_URL` 设置为 `https://example.com/deploy`。
+管理器 `.env` 中保持 `API_PREFIX=`，因为 `handle_path` 会剥离 `/deploy` 前缀。
 
-## 故障隔离与回滚
+## 重要限制
 
-- 每个项目都有独立的子进程和日志文件。
-- 先完成 Git fetch，再停止对应项目并切换工作树，避免旧服务在构建期间读取到半更新的文件；构建或健康检查失败时恢复旧 commit、重建并重新启动旧版本。该项目在构建/重载期间会短暂不可用，其他项目和 Host 不受影响。
-- 新进程启动后会进行 HTTP 健康检查。
-- 新版本启动失败时，Host 会恢复上一个 Git commit、重新构建并尝试恢复旧服务。
-- 项目运行时异常退出只更新该项目状态，不会终止 Host。
-- 收到 SIGINT/SIGTERM 时，Host 会先停止接收新管理请求，再逐个停止受管服务。
-- 同一项目不允许并发更新；不同项目可独立更新。
-- 项目日志位于 `/home/container/<project-id>.log`，可直接使用原有的 `tail -f /home/container/*.log` 查看。
-
-查询状态：
-
-```bash
-curl -H "Authorization: Bearer $UPDATE_TOKEN" \
-  http://127.0.0.1:8901/api/status
-```
-
-## deno.json 是否需要统一
-
-不需要。Deno 项目可以各自保留 `deno.json`、任务、依赖与锁文件；本仓库的 `projects.json` 才是宿主层面的统一服务清单。Python 项目也可以纳入管理，不必伪装成 Deno 项目。
+- 九个 Deno 服务共享同一个 Runtime 和权限边界；它们不再有独立进程隔离。一个模块的未捕获致命错误或 Runtime 级故障可能影响整个 Host。
+- 模块导入时的环境变量应用是临时的、串行的。模块应在顶层捕获配置；不能依赖后续请求期间读取到项目专属的全局环境变量。
+- HTTP 响应流会计入 drain；WebSocket 等升级连接必须由对应模块自行跟踪和清理。
+- 版本目录只在新版本成功切换、旧请求 drain 后清理。若 drain 超时，旧目录会保留到请求结束后再清理。
+- 本次代码提交不代表服务器已经部署或所有项目已完成运行测试；部署前应先运行 `deno task check`，并逐个检查项目健康状态。
