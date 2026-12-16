@@ -97,7 +97,6 @@
         "cmd": "deno",
         "args": [
           "run",
-          "--env-file=.env",
           "-A",
           "main.js"
         ]
@@ -166,7 +165,7 @@
         "PORT": "8200",
         "HOST": "0.0.0.0"
       },
-      "health_path": "/map-api/",
+      "health_path": "/map-api/_health",
       "start": {
         "cmd": "deno",
         "args": [
@@ -220,7 +219,7 @@
           "uvicorn",
           "main:app",
           "--host",
-          "0.0.0.0",
+          "127.0.0.1",
           "--port",
           "8600"
         ]
