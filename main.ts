@@ -36,7 +36,7 @@ const PORT = Number(Deno.env.get("PORT") ?? "8901");
 const UPDATE_TOKEN = Deno.env.get("UPDATE_TOKEN") ?? "";
 const PROJECT_ROOT = (Deno.env.get("PROJECT_ROOT") ?? "/home/container/github").replace(/\/+$/, "");
 const ENV_ROOT = (Deno.env.get("ENV_DIR") ?? "/home/container/envs").replace(/\/+$/, "");
-const LOG_ROOT = (Deno.env.get("LOG_DIR") ?? "/home/container/logs").replace(/\/+$/, "");
+const LOG_ROOT = (Deno.env.get("LOG_DIR") ?? "/home/container").replace(/\/+$/, "");
 const API_PREFIX_RAW = (Deno.env.get("API_PREFIX") ?? "").trim();
 const API_PREFIX = API_PREFIX_RAW
   ? "/" + API_PREFIX_RAW.split("/").filter(Boolean).join("/")
@@ -117,13 +117,16 @@ function childEnvironment(project: ProjectConfig): Record<string, string> {
     "TMPDIR", "TEMP", "TMP", "DENO_DIR", "DENO_TLS_CA_STORE",
     "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
     "http_proxy", "https_proxy", "all_proxy", "no_proxy",
-    "SSL_CERT_FILE", "SSL_CERT_DIR",
+    "SSL_CERT_FILE", "SSL_CERT_DIR", "VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME",
+    "LD_LIBRARY_PATH", "LD_PRELOAD", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME", "NIX_PROFILES", "NIX_SSL_CERT_FILE", "GIT_TERMINAL_PROMPT",
   ];
   const env: Record<string, string> = {};
   for (const key of allowed) {
     const value = Deno.env.get(key);
     if (value !== undefined) env[key] = value;
   }
+  env.GIT_TERMINAL_PROMPT = "0";
   Object.assign(env, project.env ?? {});
   return env;
 }
@@ -138,6 +141,7 @@ async function runCommand(
   const result = await new Deno.Command(commandPath(spec.cmd), {
     args: spec.args,
     cwd,
+    clearEnv: true,
     env: childEnvironment(project),
     stdout: "piped",
     stderr: "piped",
@@ -280,6 +284,7 @@ async function startChild(project: ProjectConfig): Promise<Deno.ChildProcess> {
     const child = new Deno.Command(commandPath(project.start.cmd), {
       args: project.start.args,
       cwd: projectDirectory(project),
+      clearEnv: true,
       env: childEnvironment(project),
       stdin: "null",
       stdout: log,
