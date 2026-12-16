@@ -20,9 +20,9 @@ jobs:
     steps:
       - name: Trigger server update
         env:
-          DEPLOY_URL: \${{ secrets.deploy_url }}
-          DEPLOY_TOKEN: \${{ secrets.deploy_token }}
-          PROJECT_ID: \${{ inputs.project_id }}
+          DEPLOY_URL: ${{ secrets.deploy_url }}
+          DEPLOY_TOKEN: ${{ secrets.deploy_token }}
+          PROJECT_ID: ${{ inputs.project_id }}
         shell: bash
         run: |
           set -euo pipefail
@@ -34,4 +34,4 @@ jobs:
             --max-time 1700 \
             --request POST \
             --header "Authorization: Bearer $DEPLOY_TOKEN" \
-            "$\{DEPLOY_URL%/}/api/update/$PROJECT_ID"
+            "${DEPLOY_URL%/}/api/update/$PROJECT_ID"
