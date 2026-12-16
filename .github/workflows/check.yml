@@ -14,3 +14,5 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno check main.ts
+      - name: Validate project manifest
+        run: python -c "import json; json.load(open('projects.json', encoding='utf-8'))"
