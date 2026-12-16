@@ -522,6 +522,7 @@ async function updateProject(project: ProjectConfig): Promise<{ changed: boolean
   runtime.state = "updating";
   runtime.last_error = null;
   const previousCommit = runtime.commit;
+  let pythonStopped = false;
   try {
     await ensureRepository(project);
     const targetCommit = await fetchCommit(project);
@@ -536,6 +537,7 @@ async function updateProject(project: ProjectConfig): Promise<{ changed: boolean
     }
 
     await stopPython(project);
+    pythonStopped = true;
     await runCommand(project, { cmd: "git", args: ["reset", "--hard", targetCommit] }, repoPath(project), "git reset", {});
     const child = await startPython(project, env);
     await waitPythonHealthy(project, child);
@@ -547,7 +549,7 @@ async function updateProject(project: ProjectConfig): Promise<{ changed: boolean
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     runtime.last_error = message;
-    if (project.runtime === "python") {
+    if (project.runtime === "python" && pythonStopped) {
       try {
         await stopPython(project);
         if (previousCommit) {
@@ -562,6 +564,8 @@ async function updateProject(project: ProjectConfig): Promise<{ changed: boolean
         runtime.state = "failed";
         runtime.last_error += "; rollback failed: " + String(rollbackError);
       }
+    } else if (project.runtime === "python") {
+      runtime.state = runtime.child ? "running_with_error" : "failed";
     } else {
       runtime.state = runtime.active ? "running_with_error" : "failed";
     }
