@@ -7,9 +7,19 @@
       "directory": "my_host_pics-grid-tool",
       "port": 8100,
       "env_file": "pics-grid-tool.env",
-      "env": { "PORT": "8100" },
+      "env": {
+        "PORT": "8100"
+      },
       "health_path": "/pics/",
-      "start": { "cmd": "deno", "args": ["run", "--env-file=.env", "-A", "main.ts"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "main.ts"
+        ]
+      }
     },
     {
       "id": "encrypted-chat",
@@ -18,12 +28,39 @@
       "directory": "my_host_encrypted-chat",
       "port": 8000,
       "env_file": "encrypted-chat.env",
-      "env": { "PORT": "8000" },
+      "env": {
+        "PORT": "8000"
+      },
       "build": [
-        { "cmd": "deno", "args": ["bundle", "--platform=browser", "--minify", "-o", "public/client.min.js", "public/client.js"] },
-        { "cmd": "deno", "args": ["run", "-A", "build-css.ts"] }
+        {
+          "cmd": "deno",
+          "args": [
+            "bundle",
+            "--platform=browser",
+            "--minify",
+            "-o",
+            "public/client.min.js",
+            "public/client.js"
+          ]
+        },
+        {
+          "cmd": "deno",
+          "args": [
+            "run",
+            "-A",
+            "build-css.ts"
+          ]
+        }
       ],
-      "start": { "cmd": "deno", "args": ["run", "--env-file=.env", "-A", "server.ts"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "server.ts"
+        ]
+      }
     },
     {
       "id": "temp-code-read",
@@ -32,9 +69,19 @@
       "directory": "my_host_temp-code-read",
       "port": 8500,
       "env_file": "temp-code-read.env",
-      "env": { "PORT": "8500" },
+      "env": {
+        "PORT": "8500"
+      },
       "health_path": "/code/",
-      "start": { "cmd": "deno", "args": ["run", "--env-file=.env", "-A", "server.ts"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "server.ts"
+        ]
+      }
     },
     {
       "id": "dashboard",
@@ -42,8 +89,19 @@
       "branch": "main",
       "directory": "my_host_dashboard",
       "port": 8700,
-      "env": { "HC_DASHBOARD_PORT": "8700", "HC_DASHBOARD_HOST": "127.0.0.1" },
-      "start": { "cmd": "deno", "args": ["run", "-A", "main.js"] }
+      "env": {
+        "HC_DASHBOARD_PORT": "8700",
+        "HC_DASHBOARD_HOST": "127.0.0.1"
+      },
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "main.js"
+        ]
+      }
     },
     {
       "id": "map-frontend",
@@ -52,14 +110,50 @@
       "directory": "my_host_map-frontend",
       "port": 8300,
       "env_file": "map-frontend.env",
-      "env": { "PORT": "8300", "HOST": "127.0.0.1", "MAP_BASE_PATH": "/map", "MAP_API_PATH": "/map-api" },
+      "env": {
+        "PORT": "8300",
+        "HOST": "127.0.0.1",
+        "MAP_BASE_PATH": "/map",
+        "MAP_API_PATH": "/map-api"
+      },
       "health_path": "/map/",
       "build": [
-        { "cmd": "python", "args": ["-u", "add_ofm_tiles.py"] },
-        { "cmd": "deno", "args": ["run", "-A", "patch_liberty_zh.ts", "public/styles/liberty.json", "public/styles/liberty.zh.json", "public/styles/liberty.zh.min.json"] },
-        { "cmd": "deno", "args": ["run", "-A", "build.ts"] }
+        {
+          "cmd": "python",
+          "args": [
+            "-u",
+            "add_ofm_tiles.py"
+          ]
+        },
+        {
+          "cmd": "deno",
+          "args": [
+            "run",
+            "-A",
+            "patch_liberty_zh.ts",
+            "public/styles/liberty.json",
+            "public/styles/liberty.zh.json",
+            "public/styles/liberty.zh.min.json"
+          ]
+        },
+        {
+          "cmd": "deno",
+          "args": [
+            "run",
+            "-A",
+            "build.ts"
+          ]
+        }
       ],
-      "start": { "cmd": "deno", "args": ["run", "--env-file=.env", "-A", "server.ts"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "server.ts"
+        ]
+      }
     },
     {
       "id": "map-cache",
@@ -68,9 +162,20 @@
       "directory": "my_host_map-cache",
       "port": 8200,
       "env_file": "map-cache.env",
-      "env": { "PORT": "8200", "HOST": "0.0.0.0" },
+      "env": {
+        "PORT": "8200",
+        "HOST": "0.0.0.0"
+      },
       "health_path": "/map-api/",
-      "start": { "cmd": "deno", "args": ["run", "--env-file=.env", "-A", "server.ts"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "server.ts"
+        ]
+      }
     },
     {
       "id": "translate-offload",
@@ -79,11 +184,27 @@
       "directory": "my_host_translate-offload",
       "port": 8800,
       "env_file": "translate-offload.env",
-      "env": { "PORT": "8800" },
+      "env": {
+        "PORT": "8800"
+      },
       "build": [
-        { "cmd": "deno", "args": ["task", "build"] }
+        {
+          "cmd": "deno",
+          "args": [
+            "task",
+            "build"
+          ]
+        }
       ],
-      "start": { "cmd": "deno", "args": ["task", "serve:env"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "main.ts"
+        ]
+      }
     },
     {
       "id": "afst-spell-api",
@@ -92,7 +213,18 @@
       "directory": "my_host_afst-spell-api",
       "port": 8600,
       "env_file": "afst-spell-api.env",
-      "start": { "cmd": "python", "args": ["-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8600"] },
+      "start": {
+        "cmd": "python",
+        "args": [
+          "-m",
+          "uvicorn",
+          "main:app",
+          "--host",
+          "0.0.0.0",
+          "--port",
+          "8600"
+        ]
+      },
       "health_path": "/openapi.json"
     },
     {
@@ -101,15 +233,55 @@
       "branch": "main",
       "directory": "my_host_affirmation-app",
       "port": 8680,
-      "env": { "PORT": "8680" },
+      "env": {
+        "PORT": "8680"
+      },
       "build": [
-        { "cmd": "rm", "args": ["-f", "deno.lock"] },
-        { "cmd": "rm", "args": ["-rf", "dist"] },
-        { "cmd": "mkdir", "args": ["-p", "dist"] },
-        { "cmd": "touch", "args": ["dist/.gitkeep"] },
-        { "cmd": "deno", "args": ["task", "build"] }
+        {
+          "cmd": "rm",
+          "args": [
+            "-f",
+            "deno.lock"
+          ]
+        },
+        {
+          "cmd": "rm",
+          "args": [
+            "-rf",
+            "dist"
+          ]
+        },
+        {
+          "cmd": "mkdir",
+          "args": [
+            "-p",
+            "dist"
+          ]
+        },
+        {
+          "cmd": "touch",
+          "args": [
+            "dist/.gitkeep"
+          ]
+        },
+        {
+          "cmd": "deno",
+          "args": [
+            "task",
+            "build"
+          ]
+        }
       ],
-      "start": { "cmd": "deno", "args": ["task", "start"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--allow-net",
+          "--allow-read",
+          "--allow-env",
+          "main.ts"
+        ]
+      }
     },
     {
       "id": "store",
@@ -118,7 +290,15 @@
       "directory": "my_host_store",
       "port": 8400,
       "env_file": "store.env",
-      "start": { "cmd": "deno", "args": ["run", "--env-file=.env", "-A", "main.ts"] }
+      "start": {
+        "cmd": "deno",
+        "args": [
+          "run",
+          "--env-file=.env",
+          "-A",
+          "main.ts"
+        ]
+      }
     }
   ]
 }
