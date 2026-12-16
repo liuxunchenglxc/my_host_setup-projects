@@ -5,31 +5,30 @@
       "repository": "https://github.com/liuxunchenglxc/my_host_pics-grid-tool.git",
       "branch": "main",
       "directory": "my_host_pics-grid-tool",
+      "runtime": "deno",
+      "entry": "main.ts",
       "port": 8100,
+      "host": "127.0.0.1",
       "env_file": "pics-grid-tool.env",
       "env": {
-        "PORT": "8100"
+        "PORT": "8100",
+        "DATA_DIR": "/home/container/data/pics-grid-tool"
       },
-      "health_path": "/pics/",
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "main.ts"
-        ]
-      }
+      "health_path": "/pics/"
     },
     {
       "id": "encrypted-chat",
       "repository": "https://github.com/liuxunchenglxc/my_host_encrypted-chat.git",
       "branch": "main",
       "directory": "my_host_encrypted-chat",
+      "runtime": "deno",
+      "entry": "server.ts",
       "port": 8000,
+      "host": "127.0.0.1",
       "env_file": "encrypted-chat.env",
       "env": {
-        "PORT": "8000"
+        "PORT": "8000",
+        "IMAGE_DIR": "/home/container/data/encrypted-chat/webp"
       },
       "build": [
         {
@@ -52,62 +51,48 @@
           ]
         }
       ],
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "server.ts"
-        ]
-      }
+      "health_path": "/"
     },
     {
       "id": "temp-code-read",
       "repository": "https://github.com/liuxunchenglxc/my_host_temp-code-read.git",
       "branch": "main",
       "directory": "my_host_temp-code-read",
+      "runtime": "deno",
+      "entry": "server.ts",
       "port": 8500,
+      "host": "127.0.0.1",
       "env_file": "temp-code-read.env",
       "env": {
-        "PORT": "8500"
+        "PORT": "8500",
+        "CODE_ROOT": "/home/container/github/my_host_temp-code-read/code"
       },
-      "health_path": "/code/",
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "server.ts"
-        ]
-      }
+      "health_path": "/code/"
     },
     {
       "id": "dashboard",
       "repository": "https://github.com/liuxunchenglxc/my_host_dashboard.git",
       "branch": "main",
       "directory": "my_host_dashboard",
+      "runtime": "deno",
+      "entry": "main.js",
       "port": 8700,
+      "host": "127.0.0.1",
       "env": {
         "HC_DASHBOARD_PORT": "8700",
         "HC_DASHBOARD_HOST": "127.0.0.1"
       },
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "-A",
-          "main.js"
-        ]
-      }
+      "health_path": "/"
     },
     {
       "id": "map-frontend",
       "repository": "https://github.com/liuxunchenglxc/my_host_map-frontend.git",
       "branch": "main",
       "directory": "my_host_map-frontend",
+      "runtime": "deno",
+      "entry": "server.ts",
       "port": 8300,
+      "host": "127.0.0.1",
       "env_file": "map-frontend.env",
       "env": {
         "PORT": "8300",
@@ -143,45 +128,33 @@
             "build.ts"
           ]
         }
-      ],
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "server.ts"
-        ]
-      }
+      ]
     },
     {
       "id": "map-cache",
       "repository": "https://github.com/liuxunchenglxc/my_host_map-cache.git",
       "branch": "main",
       "directory": "my_host_map-cache",
+      "runtime": "deno",
+      "entry": "server.ts",
       "port": 8200,
+      "host": "127.0.0.1",
       "env_file": "map-cache.env",
       "env": {
         "PORT": "8200",
-        "HOST": "0.0.0.0"
+        "HOST": "127.0.0.1"
       },
-      "health_path": "/map-api/_health",
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "server.ts"
-        ]
-      }
+      "health_path": "/map-api/_health"
     },
     {
       "id": "translate-offload",
       "repository": "https://github.com/liuxunchenglxc/my_host_translate-offload.git",
       "branch": "main",
       "directory": "my_host_translate-offload",
+      "runtime": "deno",
+      "entry": "main.ts",
       "port": 8800,
+      "host": "127.0.0.1",
       "env_file": "translate-offload.env",
       "env": {
         "PORT": "8800"
@@ -195,22 +168,17 @@
           ]
         }
       ],
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "main.ts"
-        ]
-      }
+      "health_path": "/api/health"
     },
     {
       "id": "afst-spell-api",
       "repository": "https://github.com/liuxunchenglxc/my_host_afst-spell-api.git",
       "branch": "main",
       "directory": "my_host_afst-spell-api",
+      "runtime": "python",
       "port": 8600,
+      "host": "127.0.0.1",
+      "upstream_port": 18600,
       "env_file": "afst-spell-api.env",
       "start": {
         "cmd": "python",
@@ -221,7 +189,7 @@
           "--host",
           "127.0.0.1",
           "--port",
-          "8600"
+          "18600"
         ]
       },
       "health_path": "/openapi.json"
@@ -231,7 +199,10 @@
       "repository": "https://github.com/liuxunchenglxc/my_host_affirmation-app.git",
       "branch": "main",
       "directory": "my_host_affirmation-app",
+      "runtime": "deno",
+      "entry": "main.ts",
       "port": 8680,
+      "host": "127.0.0.1",
       "env": {
         "PORT": "8680"
       },
@@ -271,33 +242,22 @@
           ]
         }
       ],
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--allow-net",
-          "--allow-read",
-          "--allow-env",
-          "main.ts"
-        ]
-      }
+      "health_path": "/"
     },
     {
       "id": "store",
       "repository": "https://github.com/liuxunchenglxc/my_host_store.git",
       "branch": "main",
       "directory": "my_host_store",
+      "runtime": "deno",
+      "entry": "main.ts",
       "port": 8400,
+      "host": "127.0.0.1",
       "env_file": "store.env",
-      "start": {
-        "cmd": "deno",
-        "args": [
-          "run",
-          "--env-file=.env",
-          "-A",
-          "main.ts"
-        ]
-      }
+      "env": {
+        "STORE_DIR": "/home/container/data/store"
+      },
+      "health_path": "/store/health"
     }
   ]
 }
