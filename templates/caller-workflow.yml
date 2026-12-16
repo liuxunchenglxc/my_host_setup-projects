@@ -11,5 +11,5 @@ jobs:
     with:
       project_id: replace-with-project-id
     secrets:
-      deploy_url: \${{ secrets.DEPLOY_URL }}
-      deploy_token: \${{ secrets.DEPLOY_TOKEN }}
+      deploy_url: ${{ secrets.DEPLOY_URL }}
+      deploy_token: ${{ secrets.DEPLOY_TOKEN }}
