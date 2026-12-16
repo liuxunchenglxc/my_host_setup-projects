@@ -58,8 +58,8 @@
 2. 将本仓库放到 `/home/container/github/my_host_setup-projects`。
 3. 将 `.env.example` 复制为 `.env`，设置强随机 `UPDATE_TOKEN`。
 4. 确保上表所列环境文件已经存在于 `/home/container/envs/`。
-5. 停止旧脚本启动的服务进程，避免新旧进程争用相同端口。
-6. 启动管理器：
+5. 停止旧脚本启动的服务进程，避免新旧进程争用相同端口。首次切换时不要同时保留旧服务和新 Host。
+6. 生成至少 32 字节的随机 `UPDATE_TOKEN` 并写入 `.env`，然后启动管理器：
 
 ```bash
 cd /home/container/github/my_host_setup-projects
@@ -159,8 +159,9 @@ example.com {
 - 新进程启动后会进行 HTTP 健康检查。
 - 新版本启动失败时，Host 会恢复上一个 Git commit、重新构建并尝试恢复旧服务。
 - 项目运行时异常退出只更新该项目状态，不会终止 Host。
+- 收到 SIGINT/SIGTERM 时，Host 会先停止接收新管理请求，再逐个停止受管服务。
 - 同一项目不允许并发更新；不同项目可独立更新。
-- 项目日志位于 `/home/container/<project-id>.log`，与原有 `tail -f /home/container/*.log` 兼容。
+- 项目日志位于 `/home/container/<project-id>.log`，可直接使用原有的 `tail -f /home/container/*.log` 查看。
 
 查询状态：
 
