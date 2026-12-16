@@ -45,6 +45,9 @@ const API_PREFIX = API_PREFIX_RAW
 if (!UPDATE_TOKEN) {
   throw new Error("UPDATE_TOKEN is required");
 }
+if (encoder.encode(UPDATE_TOKEN).length < 32) {
+  throw new Error("UPDATE_TOKEN must contain at least 32 bytes");
+}
 if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
   throw new Error("PORT must be a valid TCP port");
 }
@@ -119,7 +122,9 @@ function childEnvironment(project: ProjectConfig): Record<string, string> {
     "http_proxy", "https_proxy", "all_proxy", "no_proxy",
     "SSL_CERT_FILE", "SSL_CERT_DIR", "VIRTUAL_ENV", "PYTHONPATH", "PYTHONHOME",
     "LD_LIBRARY_PATH", "LD_PRELOAD", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
-    "XDG_DATA_HOME", "NIX_PROFILES", "NIX_SSL_CERT_FILE", "GIT_TERMINAL_PROMPT",
+    "XDG_DATA_HOME", "NIX_PROFILES", "NIX_PATH", "NIX_SSL_CERT_FILE",
+    "CONDA_PREFIX", "CONDA_DEFAULT_ENV", "CONDA_SHLVL", "CONDA_EXE",
+    "PYTHONNOUSERSITE", "GIT_TERMINAL_PROMPT",
   ];
   const env: Record<string, string> = {};
   for (const key of allowed) {
@@ -608,4 +613,32 @@ for (const project of projects.values()) {
   await initializeProject(project);
 }
 
+let shuttingDown = false;
+
+async function shutdown(signal: "SIGINT" | "SIGTERM"): Promise<void> {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(signal + " received; draining management API");
+  try {
+    await server.shutdown();
+  } catch (error) {
+    console.error("Management API shutdown failed:", error);
+  }
+  for (const project of [...projects.values()].reverse()) {
+    try {
+      await stopChild(project);
+    } catch (error) {
+      console.error("[" + project.id + "] shutdown failed:", error);
+    }
+  }
+  console.log("Deno Project Host stopped");
+}
+
+const onSigint = () => { void shutdown("SIGINT"); };
+const onSigterm = () => { void shutdown("SIGTERM"); };
+Deno.addSignalListener("SIGINT", onSigint);
+if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", onSigterm);
+
 await server.finished;
+Deno.removeSignalListener("SIGINT", onSigint);
+if (Deno.build.os !== "windows") Deno.removeSignalListener("SIGTERM", onSigterm);
