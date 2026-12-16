@@ -5,7 +5,7 @@
 ## 设计
 
 - 管理 API 由一个 Deno Host 进程提供。
-- 每个应用仍由独立子进程运行，因此一个项目崩溃、更新失败或构建失败，不会终止 Host 或其他项目。
+- 每个应用仍由独立子进程运行，因此一个项目崩溃、更新失败或构建失败，不会终止 Host 或其他项目。Host 使用环境变量白名单启动子进程，不会把管理 API 的 `UPDATE_TOKEN` 传给应用。
 - Deno、Python/Uvicorn 均可作为项目运行时。
 - 不使用定时轮询；项目仓库的 GitHub Actions 在 push 后调用更新接口。
 - 每个项目的构建命令、启动命令、端口、环境文件均由 `projects.json` 单独配置。
@@ -45,10 +45,9 @@
 │   ├── pics-grid-tool.env
 │   ├── encrypted-chat.env
 │   └── ...
-└── logs/
-    ├── pics-grid-tool.log
-    ├── encrypted-chat.log
-    └── ...
+├── pics-grid-tool.log
+├── encrypted-chat.log
+└── ...
 ```
 
 项目环境文件会在启动、更新或重载时从 `/home/container/envs/<name>.env` 复制到项目目录的 `.env`，权限设为 0600。请继续把真实密钥放在服务器的 envs 目录，不要提交到 Git。
@@ -97,12 +96,12 @@ Authorization: Bearer <UPDATE_TOKEN>
 示例：
 
 ```bash
-curl --fail-with-body -X POST \\
-  -H "Authorization: Bearer $UPDATE_TOKEN" \\
+curl --fail-with-body -X POST \
+  -H "Authorization: Bearer $UPDATE_TOKEN" \
   http://127.0.0.1:8901/api/update/map-frontend
 
-curl --fail-with-body \\
-  -H "Authorization: Bearer $UPDATE_TOKEN" \\
+curl --fail-with-body \
+  -H "Authorization: Bearer $UPDATE_TOKEN" \
   http://127.0.0.1:8901/api/status
 ```
 
@@ -133,8 +132,8 @@ jobs:
     with:
       project_id: pics-grid-tool
     secrets:
-      deploy_url: \${{ secrets.DEPLOY_URL }}
-      deploy_token: \${{ secrets.DEPLOY_TOKEN }}
+      deploy_url: ${{ secrets.DEPLOY_URL }}
+      deploy_token: ${{ secrets.DEPLOY_TOKEN }}
 ```
 
 将 `project_id` 替换为上表对应 ID。调用工作流模板位于本仓库 `.github/workflows/deploy.yml`。它会等待服务器部署结果，服务器返回失败时 Actions 也会失败。
@@ -166,7 +165,7 @@ example.com {
 查询状态：
 
 ```bash
-curl -H "Authorization: Bearer $UPDATE_TOKEN" \\
+curl -H "Authorization: Bearer $UPDATE_TOKEN" \
   http://127.0.0.1:8901/api/status
 ```
 
