@@ -375,6 +375,7 @@ async function deployDeno(project: ProjectConfig, targetCommit: string, env: Rec
     }
     throw error;
   }
+  if (!loaded) throw new Error("Module import returned no module");
   const next: ActiveVersion = { commit: targetCommit, directory, module: loaded, inFlight: 0, waiters: [], retired: false };
   const previous = runtime.active;
   runtime.active = next;
@@ -586,6 +587,7 @@ async function reloadProject(project: ProjectConfig): Promise<void> {
         try { await loaded?.dispose?.(); } catch { /* preserve original reload error */ }
         throw error;
       }
+      if (!loaded) throw new Error("Module import returned no module");
       const previous = runtime.active;
       const next: ActiveVersion = { commit: runtime.commit, directory, module: loaded, inFlight: 0, waiters: [], retired: false };
       runtime.active = next;
