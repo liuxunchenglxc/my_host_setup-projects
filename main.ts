@@ -578,8 +578,14 @@ async function reloadProject(project: ProjectConfig): Promise<void> {
       if (!runtime.commit) throw new Error("No active commit to reload");
       const env = await projectEnvironment(project);
       const directory = versionPath(project, runtime.commit);
-      const loaded = await importVersion(project, directory, env);
-      await waitHealthy(project, loaded);
+      let loaded: LoadedModule | null = null;
+      try {
+        loaded = await importVersion(project, directory, env);
+        await waitHealthy(project, loaded);
+      } catch (error) {
+        try { await loaded?.dispose?.(); } catch { /* preserve original reload error */ }
+        throw error;
+      }
       const previous = runtime.active;
       const next: ActiveVersion = { commit: runtime.commit, directory, module: loaded, inFlight: 0, waiters: [], retired: false };
       runtime.active = next;
