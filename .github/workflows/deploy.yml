@@ -1,0 +1,37 @@
+name: Deploy project (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      project_id:
+        description: Project ID from projects.json
+        required: true
+        type: string
+    secrets:
+      deploy_url:
+        required: true
+      deploy_token:
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Trigger server update
+        env:
+          DEPLOY_URL: \${{ secrets.deploy_url }}
+          DEPLOY_TOKEN: \${{ secrets.deploy_token }}
+          PROJECT_ID: \${{ inputs.project_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$DEPLOY_URL" || -z "$DEPLOY_TOKEN" || -z "$PROJECT_ID" ]]; then
+            echo "Missing deployment configuration."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error \
+            --max-time 1700 \
+            --request POST \
+            --header "Authorization: Bearer $DEPLOY_TOKEN" \
+            "$\{DEPLOY_URL%/}/api/update/$PROJECT_ID"
