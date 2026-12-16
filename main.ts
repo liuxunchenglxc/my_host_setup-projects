@@ -232,12 +232,9 @@ async function ensureCheckout(project: ProjectConfig): Promise<void> {
   }
 }
 
-async function syncCheckout(project: ProjectConfig): Promise<{ previous: string | null; next: string }> {
-  const previous = await currentCommit(project);
+async function fetchRemoteCommit(project: ProjectConfig): Promise<string> {
   await git(project, ["fetch", "--prune", "origin", project.branch]);
-  const next = await git(project, ["rev-parse", "FETCH_HEAD"]);
-  await git(project, ["reset", "--hard", next]);
-  return { previous, next };
+  return await git(project, ["rev-parse", "FETCH_HEAD"]);
 }
 
 async function restoreCommit(project: ProjectConfig, commit: string | null): Promise<void> {
@@ -469,35 +466,40 @@ async function updateProject(project: ProjectConfig): Promise<{ changed: boolean
   const previousChild = runtime.child;
   const wasRunning = previousChild !== null;
   let previousCommit: string | null = null;
+  let targetCommit: string | null = null;
+  let deploymentStarted = false;
   let newChild: Deno.ChildProcess | null = null;
 
   try {
     await ensureCheckout(project);
-    const synced = await syncCheckout(project);
-    previousCommit = synced.previous;
-    const changed = previousCommit !== synced.next;
-
-    await copyEnvironment(project);
+    previousCommit = await currentCommit(project);
+    targetCommit = await fetchRemoteCommit(project);
+    const changed = previousCommit !== targetCommit;
 
     if (!changed && wasRunning) {
-      runtime.commit = synced.next;
+      runtime.commit = targetCommit;
       runtime.state = "running";
-      await appendLog(project, "Already up to date at " + synced.next);
-      return { changed: false, commit: synced.next };
+      await appendLog(project, "Already up to date at " + targetCommit);
+      return { changed: false, commit: targetCommit };
     }
 
-    await buildProject(project);
-
+    // Keep the old service running during the network fetch. Once the target
+    // commit is known, stop this project before changing its working tree or
+    // generated assets, so it never serves a partially updated release.
+    deploymentStarted = true;
     if (previousChild) await stopChild(project);
+    await git(project, ["reset", "--hard", targetCommit]);
+    await copyEnvironment(project);
+    await buildProject(project);
 
     newChild = await startChild(project);
     await waitHealthy(project, newChild);
 
-    runtime.commit = synced.next;
+    runtime.commit = targetCommit;
     runtime.state = "running";
     runtime.last_updated_at = new Date().toISOString();
-    await appendLog(project, "DEPLOYED " + synced.next);
-    return { changed, commit: synced.next };
+    await appendLog(project, "DEPLOYED " + targetCommit);
+    return { changed, commit: targetCommit };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     await appendLog(project, "UPDATE FAILED: " + message);
@@ -506,13 +508,17 @@ async function updateProject(project: ProjectConfig): Promise<{ changed: boolean
       if (newChild && runtime.child === newChild) {
         await stopChild(project);
       }
-      await restoreCommit(project, previousCommit);
-      await copyEnvironment(project);
-      if (previousCommit) await buildProject(project);
 
-      if (wasRunning && !runtime.child) {
-        const rollbackChild = await startChild(project);
-        await waitHealthy(project, rollbackChild);
+      if (deploymentStarted) {
+        if (runtime.child) await stopChild(project);
+        await restoreCommit(project, previousCommit);
+        await copyEnvironment(project);
+        if (previousCommit) await buildProject(project);
+
+        if (wasRunning) {
+          const rollbackChild = await startChild(project);
+          await waitHealthy(project, rollbackChild);
+        }
       }
 
       runtime.commit = previousCommit;
