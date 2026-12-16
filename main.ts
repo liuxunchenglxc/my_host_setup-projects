@@ -62,6 +62,7 @@ if (!Array.isArray(manifest.projects) || manifest.projects.length === 0) {
 
 const projects = new Map<string, ProjectConfig>();
 const runtimes = new Map<string, Runtime>();
+let shuttingDown = false;
 
 for (const project of manifest.projects) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(project.id)) {
@@ -184,36 +185,50 @@ async function currentCommit(project: ProjectConfig): Promise<string | null> {
 
 async function ensureCheckout(project: ProjectConfig): Promise<void> {
   const directory = projectDirectory(project);
+  let exists = false;
   try {
     await Deno.stat(directory);
-    await git(project, ["rev-parse", "--is-inside-work-tree"]);
+    exists = true;
   } catch {
-    await appendLog(project, "Cloning " + project.repository);
+    exists = false;
+  }
+
+  if (exists) {
     try {
-      await runCommand(
-        project,
-        {
-          cmd: "git",
-          args: [
-            "clone",
-            "--branch",
-            project.branch,
-            "--single-branch",
-            project.repository,
-            directory,
-          ],
-        },
-        PROJECT_ROOT,
-        "git clone",
+      await git(project, ["rev-parse", "--is-inside-work-tree"]);
+      return;
+    } catch {
+      throw new Error(
+        "Project directory exists but is not a Git working tree; refusing to overwrite it: " + directory,
       );
-    } catch (error) {
-      try {
-        await Deno.remove(directory, { recursive: true });
-      } catch {
-        // The directory may not have been created.
-      }
-      throw error;
     }
+  }
+
+  await appendLog(project, "Cloning " + project.repository);
+  try {
+    await runCommand(
+      project,
+      {
+        cmd: "git",
+        args: [
+          "clone",
+          "--branch",
+          project.branch,
+          "--single-branch",
+          project.repository,
+          directory,
+        ],
+      },
+      PROJECT_ROOT,
+      "git clone",
+    );
+  } catch (error) {
+    try {
+      await Deno.remove(directory, { recursive: true });
+    } catch {
+      // The failed clone may not have created the destination.
+    }
+    throw error;
   }
 }
 
@@ -372,13 +387,22 @@ async function waitHealthy(project: ProjectConfig, child: Deno.ChildProcess): Pr
 
 async function initializeProject(project: ProjectConfig): Promise<void> {
   const runtime = runtimes.get(project.id)!;
+  if (shuttingDown) {
+    runtime.state = "stopped";
+    return;
+  }
   runtime.busy = true;
   runtime.state = "initializing";
   runtime.last_error = null;
   try {
     await ensureCheckout(project);
+    if (shuttingDown) return;
     await copyEnvironment(project);
     await buildProject(project);
+    if (shuttingDown) {
+      runtime.state = "stopped";
+      return;
+    }
     const child = await startChild(project);
     await waitHealthy(project, child);
     runtime.commit = await currentCommit(project);
@@ -607,14 +631,8 @@ const server = Deno.serve({ hostname: HOST, port: PORT }, async (request) => {
 console.log("Deno Project Host listening on http://" + HOST + ":" + PORT + (API_PREFIX || ""));
 console.log("Projects: " + [...projects.keys()].join(", "));
 
-// The listener is available before builds begin, so a failed project cannot
-// prevent the management API or the other projects from starting.
-for (const project of projects.values()) {
-  await initializeProject(project);
-}
-
-let shuttingDown = false;
-
+// Install signal handlers before initializing projects so shutdown during
+// a long build cannot leave newly launched services behind.
 async function shutdown(signal: "SIGINT" | "SIGTERM"): Promise<void> {
   if (shuttingDown) return;
   shuttingDown = true;
@@ -638,6 +656,13 @@ const onSigint = () => { void shutdown("SIGINT"); };
 const onSigterm = () => { void shutdown("SIGTERM"); };
 Deno.addSignalListener("SIGINT", onSigint);
 if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", onSigterm);
+
+// The listener is available before builds begin, so a failed project cannot
+// prevent the management API or the other projects from starting.
+for (const project of projects.values()) {
+  if (shuttingDown) break;
+  await initializeProject(project);
+}
 
 await server.finished;
 Deno.removeSignalListener("SIGINT", onSigint);
