@@ -78,8 +78,15 @@ for (const project of manifest.projects) {
   if (project.description !== undefined && (typeof project.description !== "string" || project.description.length > 240)) throw new Error("Invalid description for " + project.id);
   if (project.url !== undefined) {
     if (typeof project.url !== "string" || project.url.length > 2048) throw new Error("Invalid URL for " + project.id);
-    const url = new URL(project.url);
-    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Project URL must use HTTP or HTTPS: " + project.id);
+    // Allow same-site root-relative links (for example, "/store/") as well as absolute HTTP(S) URLs.
+    const url = new URL(project.url, "http://localhost");
+    const isRootRelative = project.url.startsWith("/") &&
+      !project.url.startsWith("//") && url.origin === "http://localhost";
+    const isAbsoluteHttp = /^https?:\/\//i.test(project.url) &&
+      (url.protocol === "https:" || url.protocol === "http:");
+    if (!isRootRelative && !isAbsoluteHttp) {
+      throw new Error("Project URL must be a root-relative path or an absolute HTTP(S) URL: " + project.id);
+    }
   }
   if (!/^[A-Za-z0-9._-]+$/.test(project.directory)) throw new Error("Invalid project directory: " + project.directory);
   if (projects.has(project.id)) throw new Error("Duplicate project id: " + project.id);
