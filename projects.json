@@ -14,7 +14,8 @@
         "STORE_DIR": "/home/container/data/store"
       },
       "health_path": "/store/health",
-      "description": "共享持久化存储 API，为其他服务提供跨版本的数据读写。"
+      "description": "共享持久化存储 API，为其他服务提供跨版本的数据读写。",
+      "url": "/store/"
     },
     {
       "id": "pics-grid-tool",
@@ -31,7 +32,8 @@
         "DATA_DIR": "/home/container/data/pics-grid-tool"
       },
       "health_path": "/pics/",
-      "description": "图片网格生成与处理服务。"
+      "description": "图片网格生成与处理服务。",
+      "url": "/pics/"
     },
     {
       "id": "encrypted-chat",
@@ -70,7 +72,7 @@
       ],
       "health_path": "/",
       "description": "加密聊天服务，提供网页端和消息 API。",
-      "url": "https://bh.lxc.nya.je:25570/chat/"
+      "url": "/chat/"
     },
     {
       "id": "map-frontend",
@@ -118,7 +120,7 @@
         }
       ],
       "description": "地图前端页面，以及地图样式和静态资源服务。",
-      "url": "https://bh.lxc.nya.je:25570/map/"
+      "url": "/map/"
     },
     {
       "id": "map-cache",
@@ -135,7 +137,8 @@
         "HOST": "127.0.0.1"
       },
       "health_path": "/map-api/_health",
-      "description": "地图数据与瓦片缓存 API。"
+      "description": "地图数据与瓦片缓存 API。",
+      "url": "/map-api/"
     },
     {
       "id": "translate-offload",
@@ -160,7 +163,8 @@
         }
       ],
       "health_path": "/api/health",
-      "description": "翻译任务接收、管理与处理 API。"
+      "description": "翻译任务接收、管理与处理 API。",
+      "url": "/trans/"
     },
     {
       "id": "afst-spell-api",
@@ -185,7 +189,8 @@
         ]
       },
       "health_path": "/openapi.json",
-      "description": "肯定句咒语相关 API 服务。"
+      "description": "肯定句咒语相关 API 服务。",
+      "url": "/afsp-api/"
     },
     {
       "id": "affirmation-app",
@@ -236,7 +241,8 @@
         }
       ],
       "health_path": "/",
-      "description": "肯定语（Affirmation）应用服务。"
+      "description": "肯定语（Affirmation）应用服务。",
+      "url": "/afsp/"
     }
   ]
 }
