@@ -638,9 +638,18 @@ function json(data: unknown, status = 200): Response {
   return Response.json(data, { status, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
 }
 function routePath(url: URL): string | null {
-  if (!API_PREFIX) return url.pathname;
-  if (url.pathname === API_PREFIX) return "/";
-  return url.pathname.startsWith(API_PREFIX + "/") ? url.pathname.slice(API_PREFIX.length) : null;
+  const pathname = url.pathname;
+  if (API_PREFIX) {
+    if (pathname === API_PREFIX) return "/";
+    if (pathname.startsWith(API_PREFIX + "/")) return pathname.slice(API_PREFIX.length) || "/";
+  }
+
+  // Support both Caddy "handle_path" (prefix already stripped) and "handle"
+  // (prefix preserved). The browser keeps /deploy/ in its URL, so relative
+  // API requests also arrive under /deploy/api/* when the prefix is preserved.
+  if (pathname === "/deploy") return "/";
+  if (pathname.startsWith("/deploy/")) return pathname.slice("/deploy".length) || "/";
+  return API_PREFIX ? null : pathname;
 }
 
 for (const project of projects.values()) {
