@@ -183,7 +183,7 @@
         ]
       },
       "health_path": "/openapi.json",
-      "description": "拼写相关 API 服务。"
+      "description": "肯定句咒语相关 API 服务。"
     },
     {
       "id": "affirmation-app",
