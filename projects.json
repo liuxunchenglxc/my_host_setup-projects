@@ -131,6 +131,21 @@
       "health_path": "/map-api/_health"
     },
     {
+      "id": "store",
+      "repository": "https://github.com/liuxunchenglxc/my_host_store.git",
+      "branch": "main",
+      "directory": "my_host_store",
+      "runtime": "deno",
+      "entry": "main.ts",
+      "port": 8400,
+      "host": "127.0.0.1",
+      "env_file": "store.env",
+      "env": {
+        "STORE_DIR": "/home/container/data/store"
+      },
+      "health_path": "/store/health"
+    },
+    {
       "id": "translate-offload",
       "repository": "https://github.com/liuxunchenglxc/my_host_translate-offload.git",
       "branch": "main",
@@ -227,21 +242,6 @@
         }
       ],
       "health_path": "/"
-    },
-    {
-      "id": "store",
-      "repository": "https://github.com/liuxunchenglxc/my_host_store.git",
-      "branch": "main",
-      "directory": "my_host_store",
-      "runtime": "deno",
-      "entry": "main.ts",
-      "port": 8400,
-      "host": "127.0.0.1",
-      "env_file": "store.env",
-      "env": {
-        "STORE_DIR": "/home/container/data/store"
-      },
-      "health_path": "/store/health"
     }
   ]
 }
