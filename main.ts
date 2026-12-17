@@ -472,7 +472,6 @@ async function proxyPython(project: ProjectConfig, request: Request): Promise<Re
       method: request.method,
       headers,
       body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
-      duplex: "half",
       redirect: "manual",
       signal: request.signal,
     });
