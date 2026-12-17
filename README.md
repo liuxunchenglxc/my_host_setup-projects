@@ -81,7 +81,7 @@ if (import.meta.main) {
 | `afst-spell-api` | 拼写相关 API | Python/Uvicorn | 8600 | 独立进程，Host 代理 |
 | `affirmation-app` | 肯定语应用 | Deno | 8680 | deno task build |
 
-每个项目都可以在 `projects.json` 中配置可选的 `description` 字段；管理页面会直接展示该字段。修改项目清单或描述后，需要重启 Host 使新配置生效。独立的 `dashboard` 项目已从启动清单移除，服务状态由 Host 管理页面提供。
+每个项目都可以在 `projects.json` 中配置可选的 `description` 和 `url` 字段；管理页面会展示说明，并为配置了 `url` 的项目提供外部跳转链接。`url` 必须是 HTTP 或 HTTPS 绝对地址。修改项目清单或描述后，需要重启 Host 使新配置生效。独立的 `dashboard` 项目已从启动清单移除，服务状态由 Host 管理页面提供。
 
 ## 环境与持久化数据
 
