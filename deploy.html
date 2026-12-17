@@ -229,7 +229,12 @@
             return '<div class="detail"><span>' + escapeHtml(item[0]) + '</span><strong>' +
               escapeHtml(item[1]) + '</strong></div>';
           }).join("");
-          const errorHtml = p.last_error
+          const hasCurrentError = Boolean(p.last_error) && !p.busy && (
+            p.state === "failed" ||
+            p.state === "running_with_error" ||
+            (!p.running && !["pending", "initializing", "updating", "preparing", "starting"].includes(p.state))
+          );
+          const errorHtml = hasCurrentError
             ? '<div class="service-error">' + escapeHtml(p.last_error) + '</div>' : "";
           return '<article class="panel service">' +
             '<div class="service-head"><div class="service-name"><h3>' + escapeHtml(p.id) + '</h3>' +
