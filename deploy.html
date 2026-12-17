@@ -316,14 +316,15 @@
         $("refresh-state").textContent = title + "：" + id;
         try {
           await request(action + "/" + encodeURIComponent(id), "POST");
-          await refresh();
         } catch (error) {
           window.alert(title + "失败：" + error.message);
-          await refresh();
         } finally {
           updating = false;
-          button.textContent = oldText;
-          button.disabled = false;
+          if (button.isConnected) {
+            button.textContent = oldText;
+            button.disabled = false;
+          }
+          await refresh();
         }
       });
 
