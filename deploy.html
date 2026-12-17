@@ -76,6 +76,8 @@
     .service-name { min-width:0; }
     .service-name h3 { margin:0; font-size:16px; overflow-wrap:anywhere; }
     .service-desc { color:var(--muted); font-size:13px; margin:6px 0 0; min-height:20px; }
+    .service-link { display:inline-flex; margin-top:9px; color:var(--accent); font-size:12px; font-weight:700; text-decoration:none; }
+    .service-link:hover { text-decoration:underline; }
     .badge { flex:none; border-radius:999px; padding:4px 9px; font-size:11px; font-weight:750; }
     .badge.running { color:var(--green); background:var(--green-bg); }
     .badge.busy { color:var(--amber); background:var(--amber-bg); }
@@ -231,7 +233,9 @@
             ? '<div class="service-error">' + escapeHtml(p.last_error) + '</div>' : "";
           return '<article class="panel service">' +
             '<div class="service-head"><div class="service-name"><h3>' + escapeHtml(p.id) + '</h3>' +
-            '<p class="service-desc">' + escapeHtml(p.description || "尚未配置描述") + '</p></div>' +
+            '<p class="service-desc">' + escapeHtml(p.description || "尚未配置描述") + '</p>' +
+            (p.url ? '<a class="service-link" href="' + escapeHtml(p.url) + '" target="_blank" rel="noopener noreferrer">打开服务 ↗</a>' : '') +
+            '</div>' +
             '<span class="badge ' + state[0] + '">' + state[1] + '</span></div>' +
             '<div class="details">' + detailHtml + '</div>' + errorHtml +
             '<div class="actions"><button class="secondary" data-action="update" data-id="' + escapeHtml(p.id) + '"' +
