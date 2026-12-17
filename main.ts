@@ -1,6 +1,7 @@
 type CommandSpec = { cmd: string; args: string[] };
 type ProjectConfig = {
   id: string;
+  description?: string;
   repository: string;
   branch: string;
   directory: string;
@@ -73,6 +74,7 @@ let importQueue: Promise<void> = Promise.resolve();
 
 for (const project of manifest.projects) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(project.id)) throw new Error("Invalid project id: " + project.id);
+  if (project.description !== undefined && (typeof project.description !== "string" || project.description.length > 240)) throw new Error("Invalid description for " + project.id);
   if (!/^[A-Za-z0-9._-]+$/.test(project.directory)) throw new Error("Invalid project directory: " + project.directory);
   if (projects.has(project.id)) throw new Error("Duplicate project id: " + project.id);
   if (!project.repository.startsWith("https://github.com/")) throw new Error("Only HTTPS GitHub repositories are allowed");
@@ -626,7 +628,7 @@ function authorized(request: Request): boolean {
 function statusOf(project: ProjectConfig): Record<string, unknown> {
   const runtime = runtimes.get(project.id)!;
   return {
-    id: project.id, runtime: project.runtime, port: project.port, state: runtime.state, busy: runtime.busy,
+    id: project.id, description: project.description ?? "", runtime: project.runtime, port: project.port, state: runtime.state, busy: runtime.busy,
     running: project.runtime === "deno" ? runtime.active !== null : runtime.child !== null,
     pid: runtime.pid, commit: runtime.commit, active_requests: runtime.active?.inFlight ?? 0,
     last_started_at: runtime.last_started_at, last_updated_at: runtime.last_updated_at, last_error: runtime.last_error,
@@ -654,6 +656,20 @@ const adminServer = Deno.serve({ hostname: HOST, port: PORT }, async (request) =
   const path = routePath(new URL(request.url));
   if (path === null) return json({ error: "Not Found" }, 404);
   if (path === "/health" && request.method === "GET") return json({ ok: true, service: "deno-project-host" });
+  // The management shell is public; every data/action API below still requires the Bearer token.
+  if ((path === "/" || path === "/index.html") && request.method === "GET") {
+    const html = await Deno.readTextFile(new URL("./deploy.html", import.meta.url));
+    return new Response(html, {
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+        "referrer-policy": "no-referrer",
+        "content-security-policy": "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      },
+    });
+  }
   if (!authorized(request)) return json({ error: "Unauthorized" }, 401);
   if (path === "/api/status" && request.method === "GET") return json({ projects: [...projects.values()].map(statusOf) });
   const statusMatch = path.match(/^\/api\/status\/([a-z0-9-]+)$/);

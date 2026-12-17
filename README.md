@@ -1,11 +1,11 @@
 # Deno Multi-Project Host
 
-一个长期运行的 Deno Runtime，集中承载九个 Deno 服务，并为 Python FastAPI 服务提供反向代理。Deno 服务以动态模块运行，不再为每个项目启动常驻 Deno 子进程。
+一个长期运行的 Deno Runtime，集中承载多个 Deno 服务，并为 Python FastAPI 服务提供反向代理。Deno 服务以动态模块运行，不再为每个项目启动常驻 Deno 子进程。
 
 ## 运行架构
 
 - 一个 Deno Host 进程，管理 API 默认监听 `127.0.0.1:8901`。
-- 九个 Deno 项目通过动态导入 `handleRequest` 运行；Host 为每个项目保留原有 HTTP 端口，因此现有 Caddy upstream 端口映射无需因合并运行时而改变。
+- 七个 Deno 项目通过动态导入 `handleRequest` 运行；Host 为每个项目保留原有 HTTP 端口，因此现有 Caddy upstream 端口映射无需因合并运行时而改变。
 - Python/Uvicorn 仍是独立进程，监听仅本机可访问的 `127.0.0.1:18600`。Host 接收原来的 8600 端口请求并代理给 Python，因此 Caddy 仍只需指向 8600，不必直接配置 Python upstream。
 - 项目更新按项目独立切换，不重启整个 Host。
 - GitHub Actions push 后调用本仓库的 reusable workflow；不做定时轮询。
@@ -20,7 +20,6 @@
 │   ├── my_host_setup-projects/       # 本管理仓库
 │   ├── my_host_pics-grid-tool/       # 各项目 Git 工作区
 │   ├── my_host_encrypted-chat/
-│   ├── my_host_temp-code-read/
 │   └── ...
 ├── versions/                        # 不属于 github/，也不放在管理仓库内
 │   ├── pics-grid-tool/
@@ -71,18 +70,18 @@ if (import.meta.main) {
 
 ## 项目清单
 
-| ID | Runtime | 端口 | 构建 |
-|---|---|---:|---|
-| `pics-grid-tool` | Deno | 8100 | 无 |
-| `encrypted-chat` | Deno | 8000 | JS/CSS bundle |
-| `temp-code-read` | Deno | 8500 | 无 |
-| `dashboard` | Deno | 8700 | 无 |
-| `map-frontend` | Deno | 8300 | OFM tiles、中文 style、前端构建 |
-| `map-cache` | Deno | 8200 | 无 |
-| `translate-offload` | Deno | 8800 | deno task build |
-| `afst-spell-api` | Python/Uvicorn | 8600 | 独立进程，Host 代理 |
-| `affirmation-app` | Deno | 8680 | deno task build |
-| `store` | Deno | 8400 | 无 |
+| ID | 说明 | Runtime | 端口 | 构建 |
+|---|---|---|---:|---|
+| `store` | 共享持久化存储 API | Deno | 8400 | 无 |
+| `pics-grid-tool` | 图片网格生成与处理 | Deno | 8100 | 无 |
+| `encrypted-chat` | 加密聊天网页与消息 API | Deno | 8000 | JS/CSS bundle |
+| `map-frontend` | 地图前端与静态资源 | Deno | 8300 | OFM tiles、中文 style、前端构建 |
+| `map-cache` | 地图数据与瓦片缓存 | Deno | 8200 | 无 |
+| `translate-offload` | 翻译任务 API | Deno | 8800 | deno task build |
+| `afst-spell-api` | 拼写相关 API | Python/Uvicorn | 8600 | 独立进程，Host 代理 |
+| `affirmation-app` | 肯定语应用 | Deno | 8680 | deno task build |
+
+每个项目都可以在 `projects.json` 中配置可选的 `description` 字段；管理页面会直接展示该字段。修改项目清单或描述后，需要重启 Host 使新配置生效。独立的 `dashboard` 项目已从启动清单移除，服务状态由 Host 管理页面提供。
 
 ## 环境与持久化数据
 
@@ -111,6 +110,12 @@ deno task start
 ```
 
 Host 会依次初始化项目。单个项目失败会记录为该项目的 `failed` 状态，不会阻止管理 API 和其他项目继续运行。
+
+## 管理网页
+
+访问部署域名下的 `/deploy/`，输入 `UPDATE_TOKEN` 后即可查看所有项目的说明、运行状态、端口、当前 commit、最近启动/更新信息和错误摘要。页面会定时刷新，并提供项目更新与重新加载操作。Token 仅保存在当前浏览器标签页的 `sessionStorage` 中，退出时可清除。
+
+网页本身不暴露服务状态或管理数据；`/api/*` 接口仍然逐请求验证 `Authorization: Bearer <UPDATE_TOKEN>`。可通过 Caddy 将 `/deploy/*` 剥离前缀后反向代理到管理端口。
 
 ## 管理 API
 

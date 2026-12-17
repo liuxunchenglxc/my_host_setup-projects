@@ -13,7 +13,8 @@
       "env": {
         "STORE_DIR": "/home/container/data/store"
       },
-      "health_path": "/store/health"
+      "health_path": "/store/health",
+      "description": "共享持久化存储 API，为其他服务提供跨版本的数据读写。"
     },
     {
       "id": "pics-grid-tool",
@@ -29,7 +30,8 @@
         "PORT": "8100",
         "DATA_DIR": "/home/container/data/pics-grid-tool"
       },
-      "health_path": "/pics/"
+      "health_path": "/pics/",
+      "description": "图片网格生成与处理服务。"
     },
     {
       "id": "encrypted-chat",
@@ -66,22 +68,8 @@
           ]
         }
       ],
-      "health_path": "/"
-    },
-    {
-      "id": "dashboard",
-      "repository": "https://github.com/liuxunchenglxc/my_host_dashboard.git",
-      "branch": "main",
-      "directory": "my_host_dashboard",
-      "runtime": "deno",
-      "entry": "main.js",
-      "port": 8700,
-      "host": "127.0.0.1",
-      "env": {
-        "HC_DASHBOARD_PORT": "8700",
-        "HC_DASHBOARD_HOST": "127.0.0.1"
-      },
-      "health_path": "/"
+      "health_path": "/",
+      "description": "加密聊天服务，提供网页端和消息 API。"
     },
     {
       "id": "map-frontend",
@@ -127,7 +115,8 @@
             "build.ts"
           ]
         }
-      ]
+      ],
+      "description": "地图前端页面，以及地图样式和静态资源服务。"
     },
     {
       "id": "map-cache",
@@ -143,7 +132,8 @@
         "PORT": "8200",
         "HOST": "127.0.0.1"
       },
-      "health_path": "/map-api/_health"
+      "health_path": "/map-api/_health",
+      "description": "地图数据与瓦片缓存 API。"
     },
     {
       "id": "translate-offload",
@@ -167,7 +157,8 @@
           ]
         }
       ],
-      "health_path": "/api/health"
+      "health_path": "/api/health",
+      "description": "翻译任务接收、管理与处理 API。"
     },
     {
       "id": "afst-spell-api",
@@ -191,7 +182,8 @@
           "18600"
         ]
       },
-      "health_path": "/openapi.json"
+      "health_path": "/openapi.json",
+      "description": "拼写相关 API 服务。"
     },
     {
       "id": "affirmation-app",
@@ -241,7 +233,8 @@
           ]
         }
       ],
-      "health_path": "/"
+      "health_path": "/",
+      "description": "肯定语（Affirmation）应用服务。"
     }
   ]
 }

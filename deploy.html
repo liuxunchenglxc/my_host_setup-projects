@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>服务管理 · Deno Host</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f3f5f8; --surface: #fff; --surface-2: #f8fafc; --text: #172033;
+      --muted: #687386; --line: #e2e7ef; --accent: #315bd6; --accent-hover: #2549b5;
+      --green: #16835d; --green-bg: #e4f5ee; --amber: #a76b0b; --amber-bg: #fff3d9;
+      --red: #bd3f45; --red-bg: #fdebed; --shadow: 0 14px 40px rgba(27,39,65,.07);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #10141d; --surface: #191f2b; --surface-2: #202837; --text: #e8edf5;
+        --muted: #9aa7ba; --line: #303b4d; --accent: #86a4ff; --accent-hover: #a6baff;
+        --green: #65d3a8; --green-bg: #19382f; --amber: #f2c46e; --amber-bg: #3b3020;
+        --red: #ff9298; --red-bg: #41262c; --shadow: 0 14px 40px rgba(0,0,0,.2);
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+      font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .wrap { width: min(1120px, calc(100% - 36px)); margin: 0 auto; padding: 46px 0 64px; }
+    .topline { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:30px; }
+    .brand { display:flex; align-items:center; gap:13px; }
+    .brand-mark {
+      display:grid; place-items:center; width:42px; height:42px; border-radius:13px;
+      background:var(--accent); color:#fff; font-weight:800; letter-spacing:-1px;
+    }
+    .eyebrow { color:var(--muted); font-size:12px; letter-spacing:.12em; text-transform:uppercase; }
+    h1 { margin:2px 0 0; font-size:25px; letter-spacing:-.03em; }
+    .subtle { color:var(--muted); }
+    .panel {
+      background:var(--surface); border:1px solid var(--line); border-radius:18px;
+      box-shadow:var(--shadow);
+    }
+    .login { width:min(440px,100%); margin:9vh auto 0; padding:30px; }
+    .login h2 { margin:0 0 8px; font-size:22px; }
+    .login p { margin:0 0 23px; color:var(--muted); }
+    label { display:block; font-size:13px; font-weight:650; margin-bottom:8px; }
+    input {
+      width:100%; min-width:0; border:1px solid var(--line); background:var(--surface-2);
+      color:var(--text); border-radius:10px; padding:12px 13px; outline:none;
+    }
+    input:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
+    .primary, .secondary, .quiet, .danger {
+      border:0; border-radius:9px; padding:9px 13px; font-weight:650; transition:background .15s, opacity .15s;
+    }
+    .primary { color:white; background:#315bd6; }
+    .primary:hover { background:#2549b5; }
+    .primary:disabled, button:disabled { opacity:.48; cursor:not-allowed; }
+    .login .primary { width:100%; margin-top:15px; padding:11px; }
+    .secondary { color:var(--text); background:var(--surface-2); border:1px solid var(--line); }
+    .secondary:hover, .quiet:hover { border-color:var(--accent); }
+    .quiet { color:var(--muted); background:transparent; border:1px solid var(--line); }
+    .danger { color:var(--red); background:var(--red-bg); }
+    .error { min-height:22px; color:var(--red); font-size:13px; margin-top:10px; }
+    .toolbar { display:flex; align-items:center; gap:9px; }
+    .summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:13px; margin:22px 0; }
+    .metric { padding:16px 18px; }
+    .metric strong { display:block; font-size:25px; line-height:1.2; letter-spacing:-.03em; }
+    .metric span { display:block; color:var(--muted); font-size:12px; margin-top:5px; }
+    .section-head { display:flex; align-items:end; justify-content:space-between; gap:15px; margin:28px 0 13px; }
+    .section-head h2 { margin:0; font-size:18px; }
+    .service-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+    .service { padding:19px; min-width:0; }
+    .service-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+    .service-name { min-width:0; }
+    .service-name h3 { margin:0; font-size:16px; overflow-wrap:anywhere; }
+    .service-desc { color:var(--muted); font-size:13px; margin:6px 0 0; min-height:20px; }
+    .badge { flex:none; border-radius:999px; padding:4px 9px; font-size:11px; font-weight:750; }
+    .badge.running { color:var(--green); background:var(--green-bg); }
+    .badge.busy { color:var(--amber); background:var(--amber-bg); }
+    .badge.failed { color:var(--red); background:var(--red-bg); }
+    .badge.pending { color:var(--muted); background:var(--surface-2); }
+    .details {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 15px;
+      margin:17px 0 0; padding-top:14px; border-top:1px solid var(--line);
+    }
+    .detail { min-width:0; }
+    .detail span { display:block; color:var(--muted); font-size:11px; }
+    .detail strong { display:block; margin-top:2px; font-size:12px; font-weight:650; overflow-wrap:anywhere; }
+    .service-error { color:var(--red); font-size:12px; background:var(--red-bg); border-radius:8px; padding:8px 10px; margin-top:12px; overflow-wrap:anywhere; }
+    .actions { display:flex; gap:8px; margin-top:15px; }
+    .actions button { font-size:12px; padding:7px 11px; }
+    .empty { color:var(--muted); text-align:center; padding:42px 12px; }
+    .foot { color:var(--muted); font-size:11px; margin-top:20px; display:flex; justify-content:space-between; gap:12px; }
+    .hidden { display:none !important; }
+    @media (max-width:760px) {
+      .wrap { padding-top:27px; }
+      .summary { grid-template-columns:repeat(2,minmax(0,1fr)); }
+      .service-grid { grid-template-columns:1fr; }
+      .topline { align-items:flex-start; }
+    }
+    @media (max-width:430px) {
+      .wrap { width:calc(100% - 24px); }
+      .login { padding:22px; }
+      .topline { flex-direction:column; }
+      .toolbar { width:100%; }
+      .toolbar button { flex:1; }
+      .foot { flex-direction:column; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="topline">
+      <div class="brand">
+        <div class="brand-mark">H</div>
+        <div><div class="eyebrow">DENO PROJECT HOST</div><h1>服务管理</h1></div>
+      </div>
+      <div id="toolbar" class="toolbar hidden">
+        <button id="refresh" class="secondary" type="button">刷新状态</button>
+        <button id="logout" class="quiet" type="button">退出登录</button>
+      </div>
+    </header>
+
+    <section id="login-panel" class="panel login">
+      <h2>管理端登录</h2>
+      <p>输入部署令牌以查看服务状态和执行部署操作。</p>
+      <form id="login-form">
+        <label for="token">UPDATE_TOKEN</label>
+        <input id="token" type="password" autocomplete="current-password" spellcheck="false"
+          placeholder="输入管理 Token" required>
+        <button id="login-button" class="primary" type="submit">验证并进入</button>
+        <div id="login-error" class="error" role="alert"></div>
+      </form>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <div class="section-head">
+        <div><div class="eyebrow">OVERVIEW</div><h2>运行概况</h2></div>
+        <div id="updated-at" class="subtle" style="font-size:12px">等待加载</div>
+      </div>
+      <div class="summary">
+        <div class="panel metric"><strong id="metric-total">—</strong><span>配置服务</span></div>
+        <div class="panel metric"><strong id="metric-running">—</strong><span>运行中</span></div>
+        <div class="panel metric"><strong id="metric-busy">—</strong><span>处理中</span></div>
+        <div class="panel metric"><strong id="metric-failed">—</strong><span>异常或停止</span></div>
+      </div>
+      <div class="section-head">
+        <div><div class="eyebrow">PROJECTS</div><h2>服务列表</h2></div>
+        <div id="refresh-state" class="subtle" style="font-size:12px">每 20 秒自动刷新</div>
+      </div>
+      <div id="services" class="service-grid"></div>
+      <footer class="foot">
+        <span>状态来自 Host 管理 API；描述由 projects.json 配置。</span>
+        <span id="host-note">Token 仅在当前标签页会话中保存。</span>
+      </footer>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+      const TOKEN_KEY = "deno-host-admin-token";
+      const basePath = window.location.pathname.endsWith("/")
+        ? window.location.pathname : window.location.pathname + "/";
+      const endpoint = function (path) { return basePath + "api/" + path; };
+      const $ = function (id) { return document.getElementById(id); };
+      let token = sessionStorage.getItem(TOKEN_KEY) || "";
+      let updating = false;
+      let timer = null;
+
+      function escapeHtml(value) {
+        return String(value == null ? "" : value).replace(/[&<>"']/g, function (char) {
+          return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char];
+        });
+      }
+      function when(value) {
+        if (!value) return "—";
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", {hour12:false});
+      }
+      function stateInfo(project) {
+        if (project.busy) return ["busy", "处理中"];
+        if (project.state === "failed") return ["failed", "启动失败"];
+        if (project.state === "running_with_error") return ["failed", "运行异常"];
+        if (project.running) return ["running", "运行中"];
+        if (project.state === "pending") return ["pending", "等待启动"];
+        if (project.state === "initializing") return ["busy", "初始化中"];
+        return ["failed", "未运行"];
+      }
+      async function request(path, method) {
+        const response = await fetch(endpoint(path), {
+          method: method || "GET",
+          headers: {"Authorization":"Bearer " + token}
+        });
+        let data = {};
+        try { data = await response.json(); } catch (_) {}
+        if (!response.ok) {
+          const error = new Error(data.error || ("HTTP " + response.status));
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      }
+      function render(projects) {
+        const running = projects.filter(function (p) { return p.running; }).length;
+        const busy = projects.filter(function (p) { return p.busy; }).length;
+        const failed = projects.filter(function (p) { return !p.running || p.state === "running_with_error"; }).length;
+        $("metric-total").textContent = projects.length;
+        $("metric-running").textContent = running;
+        $("metric-busy").textContent = busy;
+        $("metric-failed").textContent = failed;
+        $("services").innerHTML = projects.map(function (p) {
+          const state = stateInfo(p);
+          const commit = p.commit ? String(p.commit).slice(0, 12) : "尚无活动版本";
+          const details = [
+            ["运行时", String(p.runtime || "").toUpperCase()],
+            ["监听端口", p.port],
+            ["PID", p.pid == null ? "—" : p.pid],
+            ["活动请求", p.active_requests == null ? 0 : p.active_requests],
+            ["当前版本", commit],
+            ["最近启动", when(p.last_started_at)],
+            ["最近更新", when(p.last_updated_at)]
+          ];
+          const detailHtml = details.map(function (item) {
+            return '<div class="detail"><span>' + escapeHtml(item[0]) + '</span><strong>' +
+              escapeHtml(item[1]) + '</strong></div>';
+          }).join("");
+          const errorHtml = p.last_error
+            ? '<div class="service-error">' + escapeHtml(p.last_error) + '</div>' : "";
+          return '<article class="panel service">' +
+            '<div class="service-head"><div class="service-name"><h3>' + escapeHtml(p.id) + '</h3>' +
+            '<p class="service-desc">' + escapeHtml(p.description || "尚未配置描述") + '</p></div>' +
+            '<span class="badge ' + state[0] + '">' + state[1] + '</span></div>' +
+            '<div class="details">' + detailHtml + '</div>' + errorHtml +
+            '<div class="actions"><button class="secondary" data-action="update" data-id="' + escapeHtml(p.id) + '"' +
+            (p.busy ? " disabled" : "") + '>更新到最新版本</button>' +
+            '<button class="quiet" data-action="reload" data-id="' + escapeHtml(p.id) + '"' +
+            (p.busy ? " disabled" : "") + '>重新加载</button></div></article>';
+        }).join("") || '<div class="panel empty">projects.json 中没有配置服务。</div>';
+        $("updated-at").textContent = "最近刷新：" + new Date().toLocaleTimeString("zh-CN", {hour12:false});
+      }
+      function showDashboard() {
+        $("login-panel").classList.add("hidden");
+        $("dashboard").classList.remove("hidden");
+        $("toolbar").classList.remove("hidden");
+      }
+      function showLogin() {
+        $("dashboard").classList.add("hidden");
+        $("toolbar").classList.add("hidden");
+        $("login-panel").classList.remove("hidden");
+        $("token").value = "";
+        $("token").focus();
+      }
+      async function refresh() {
+        if (!token || updating) return;
+        $("refresh-state").textContent = "正在读取状态…";
+        try {
+          const data = await request("status");
+          render(Array.isArray(data.projects) ? data.projects : []);
+          showDashboard();
+          $("refresh-state").textContent = "每 20 秒自动刷新";
+        } catch (error) {
+          $("refresh-state").textContent = "状态读取失败";
+          if (error.status === 401) {
+            sessionStorage.removeItem(TOKEN_KEY);
+            token = "";
+            $("login-error").textContent = "Token 无效或已失效，请重新输入。";
+            showLogin();
+          } else {
+            $("updated-at").textContent = "读取失败：" + error.message;
+          }
+        }
+      }
+      $("login-form").addEventListener("submit", async function (event) {
+        event.preventDefault();
+        token = $("token").value.trim();
+        if (!token) return;
+        $("login-button").disabled = true;
+        $("login-button").textContent = "验证中…";
+        $("login-error").textContent = "";
+        try {
+          const data = await request("status");
+          sessionStorage.setItem(TOKEN_KEY, token);
+          render(Array.isArray(data.projects) ? data.projects : []);
+          showDashboard();
+          if (timer) clearInterval(timer);
+          timer = setInterval(refresh, 20000);
+        } catch (error) {
+          token = "";
+          $("login-error").textContent = error.status === 401 ? "Token 不正确。" : "连接失败：" + error.message;
+        } finally {
+          $("login-button").disabled = false;
+          $("login-button").textContent = "验证并进入";
+        }
+      });
+      $("refresh").addEventListener("click", refresh);
+      $("logout").addEventListener("click", function () {
+        sessionStorage.removeItem(TOKEN_KEY);
+        token = "";
+        if (timer) clearInterval(timer);
+        showLogin();
+      });
+      $("services").addEventListener("click", async function (event) {
+        const button = event.target.closest("button[data-action]");
+        if (!button || button.disabled || updating) return;
+        const action = button.dataset.action;
+        const id = button.dataset.id;
+        const title = action === "update" ? "更新到最新版本" : "重新加载当前版本";
+        if (action === "update" && !window.confirm("确定更新服务 " + id + "？这会从 GitHub 获取最新代码并执行构建。")) return;
+        updating = true;
+        button.disabled = true;
+        const oldText = button.textContent;
+        button.textContent = action === "update" ? "更新中…" : "加载中…";
+        $("refresh-state").textContent = title + "：" + id;
+        try {
+          await request(action + "/" + encodeURIComponent(id), "POST");
+          await refresh();
+        } catch (error) {
+          window.alert(title + "失败：" + error.message);
+          await refresh();
+        } finally {
+          updating = false;
+          button.textContent = oldText;
+          button.disabled = false;
+        }
+      });
+
+      if (token) {
+        request("status").then(function (data) {
+          render(Array.isArray(data.projects) ? data.projects : []);
+          showDashboard();
+          timer = setInterval(refresh, 20000);
+        }).catch(function (error) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          token = "";
+          showLogin();
+          if (error.status === 401) $("login-error").textContent = "会话已过期，请重新输入 Token。";
+          else $("login-error").textContent = "连接失败：" + error.message;
+        });
+      } else {
+        showLogin();
+      }
+    })();
+  </script>
+</body>
+</html>
