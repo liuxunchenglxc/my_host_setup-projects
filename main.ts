@@ -2,6 +2,7 @@ type CommandSpec = { cmd: string; args: string[] };
 type ProjectConfig = {
   id: string;
   description?: string;
+  url?: string;
   repository: string;
   branch: string;
   directory: string;
@@ -75,6 +76,11 @@ let importQueue: Promise<void> = Promise.resolve();
 for (const project of manifest.projects) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(project.id)) throw new Error("Invalid project id: " + project.id);
   if (project.description !== undefined && (typeof project.description !== "string" || project.description.length > 240)) throw new Error("Invalid description for " + project.id);
+  if (project.url !== undefined) {
+    if (typeof project.url !== "string" || project.url.length > 2048) throw new Error("Invalid URL for " + project.id);
+    const url = new URL(project.url);
+    if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Project URL must use HTTP or HTTPS: " + project.id);
+  }
   if (!/^[A-Za-z0-9._-]+$/.test(project.directory)) throw new Error("Invalid project directory: " + project.directory);
   if (projects.has(project.id)) throw new Error("Duplicate project id: " + project.id);
   if (!project.repository.startsWith("https://github.com/")) throw new Error("Only HTTPS GitHub repositories are allowed");
@@ -628,7 +634,7 @@ function authorized(request: Request): boolean {
 function statusOf(project: ProjectConfig): Record<string, unknown> {
   const runtime = runtimes.get(project.id)!;
   return {
-    id: project.id, description: project.description ?? "", runtime: project.runtime, port: project.port, state: runtime.state, busy: runtime.busy,
+    id: project.id, description: project.description ?? "", url: project.url ?? null, runtime: project.runtime, port: project.port, state: runtime.state, busy: runtime.busy,
     running: project.runtime === "deno" ? runtime.active !== null : runtime.child !== null,
     pid: runtime.pid, commit: runtime.commit, active_requests: runtime.active?.inFlight ?? 0,
     last_started_at: runtime.last_started_at, last_updated_at: runtime.last_updated_at, last_error: runtime.last_error,
