@@ -69,7 +69,8 @@
         }
       ],
       "health_path": "/",
-      "description": "加密聊天服务，提供网页端和消息 API。"
+      "description": "加密聊天服务，提供网页端和消息 API。",
+      "url": "https://bh.lxc.nya.je:25570/chat/"
     },
     {
       "id": "map-frontend",
@@ -116,7 +117,8 @@
           ]
         }
       ],
-      "description": "地图前端页面，以及地图样式和静态资源服务。"
+      "description": "地图前端页面，以及地图样式和静态资源服务。",
+      "url": "https://bh.lxc.nya.je:25570/map/"
     },
     {
       "id": "map-cache",
