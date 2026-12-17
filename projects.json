@@ -54,22 +54,6 @@
       "health_path": "/"
     },
     {
-      "id": "temp-code-read",
-      "repository": "https://github.com/liuxunchenglxc/my_host_temp-code-read.git",
-      "branch": "main",
-      "directory": "my_host_temp-code-read",
-      "runtime": "deno",
-      "entry": "server.ts",
-      "port": 8500,
-      "host": "127.0.0.1",
-      "env_file": "temp-code-read.env",
-      "env": {
-        "PORT": "8500",
-        "CODE_ROOT": "/home/container/github/my_host_temp-code-read/code"
-      },
-      "health_path": "/code/"
-    },
-    {
       "id": "dashboard",
       "repository": "https://github.com/liuxunchenglxc/my_host_dashboard.git",
       "branch": "main",
